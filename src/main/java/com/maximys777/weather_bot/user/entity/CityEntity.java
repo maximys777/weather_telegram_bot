@@ -1,0 +1,32 @@
+package com.maximys777.weather_bot.user.entity;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.ManyToMany;
+import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@Entity
+@Table(name = "cities")
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class CityEntity {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String cityName;
+
+    @ManyToMany(mappedBy = "cities")
+    private List<UserEntity> users = new ArrayList<>();
+}
