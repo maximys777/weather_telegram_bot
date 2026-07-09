@@ -1,0 +1,21 @@
+databaseChangeLog:
+  - changeSet:
+      id: 02-update-user-table
+      author: maximys
+      changes:
+        - addColumn:
+            tableName: users
+            columns:
+              - column:
+                  name: user_name
+                  type: VARCHAR(255)
+              - column:
+                  name: count_of_messages
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: bot_state
+                  type: VARCHAR(30)
+                  defaultValue: "DEFAULT"
