@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: 03-update-user-table
+      author: maximys
+      changes:
+        - addColumn:
+            tableName: users
+            columns:
+              - column:
+                  name: notification_time
+                  type: TIME
