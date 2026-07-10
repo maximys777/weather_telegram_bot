@@ -18,6 +18,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalTime;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -47,6 +48,8 @@ public class UserEntity {
 
     @Column(nullable = false)
     private Boolean isActive = true;
+
+    private LocalTime notificationTime;
 
     private String userName;
 

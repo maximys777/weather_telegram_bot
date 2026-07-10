@@ -25,6 +25,9 @@ import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.Keyboard
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.KeyboardRow;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -75,6 +78,7 @@ public class BotService extends TelegramLongPollingBot {
 
             switch (user.getBotState()) {
                 case WAITING_FOR_CITY -> handleCityInput(chatId, request.cityName(), user);
+                case WAITING_FOR_TIME -> handleTimeInput(chatId, incomingMessage, user);
                 case DEFAULT -> handleDefaultState(chatId, incomingMessage, user);
             }
         }
@@ -96,7 +100,7 @@ public class BotService extends TelegramLongPollingBot {
 
         KeyboardRow row2 = new KeyboardRow();
         row2.add(new KeyboardButton("⚙️ Настройки"));
-        row2.add(new KeyboardButton("📍 Сменить город"));
+        row2.add(new KeyboardButton("📍 Добавить город"));
 
         keyboardRows.add(row1);
         keyboardRows.add(row2);
@@ -107,7 +111,7 @@ public class BotService extends TelegramLongPollingBot {
         return message;
     }
 
-    private void sendTextMessage(SendMessage sendMessage) {
+    public void sendTextMessage(SendMessage sendMessage) {
         try {
             execute(sendMessage);
         } catch (TelegramApiException e) {
@@ -117,7 +121,7 @@ public class BotService extends TelegramLongPollingBot {
 
     private void handleDefaultState(Long chatId, String message, UserEntity user) {
         switch (message) {
-            case "📍 Сменить город" -> {
+            case "📍 Добавить город" -> {
                 user.setBotState(BotState.WAITING_FOR_CITY);
                 userRepository.save(user);
 
@@ -126,7 +130,7 @@ public class BotService extends TelegramLongPollingBot {
             }
             case "🌤 Узнать погоду" -> {
                 if (user.getCities().isEmpty()) {
-                    sendTextMessage(new SendMessage(String.valueOf(chatId), "Сначала укажите ваш город, нажав 📍 Сменить город"));
+                    sendTextMessage(new SendMessage(String.valueOf(chatId), "Сначала укажите ваш город, нажав 📍 Добавить город"));
                 } else {
                     String cityNames = user.getCities().stream()
                             .map(CityEntity::getCityName)
@@ -180,14 +184,20 @@ public class BotService extends TelegramLongPollingBot {
                 List<List<InlineKeyboardButton>> rowsInline = new ArrayList<>();
 
                 List<InlineKeyboardButton> row1 = new ArrayList<>();
+                List<InlineKeyboardButton> row2 = new ArrayList<>();
 
                 InlineKeyboardButton citiesButton = new InlineKeyboardButton();
                 citiesButton.setText("Посмотреть мои города");
                 citiesButton.setCallbackData("show_cities");
-
                 row1.add(citiesButton);
 
+                InlineKeyboardButton notificationTime = new InlineKeyboardButton();
+                notificationTime.setText("Настроить ежедневную рассылку");
+                notificationTime.setCallbackData("notification_time");
+                row2.add(notificationTime);
+
                 rowsInline.add(row1);
+                rowsInline.add(row2);
 
                 markupInline.setKeyboard(rowsInline);
                 sendMessage.setReplyMarkup(markupInline);
@@ -254,6 +264,15 @@ public class BotService extends TelegramLongPollingBot {
                             },
                             () -> sendTextMessage(new SendMessage(String.valueOf(chatId), "Этого города нет в вашем списке.")));
             userRepository.save(user);
+        } else if (data.startsWith("notification_time")) {
+            UserEntity user = userRepository.findByChatId(chatId).orElseThrow();
+
+            user.setBotState(BotState.WAITING_FOR_TIME);
+
+            userRepository.save(user);
+
+            sendTextMessage(new SendMessage(String.valueOf(chatId),
+                    "Введите время для ежедневной рассылки в формате ЧЧ:ММ (например, 07:30 или 18:00):"));
         }
     }
 
@@ -279,6 +298,23 @@ public class BotService extends TelegramLongPollingBot {
         } catch (Exception e) {
             SendMessage errorMessage = new SendMessage(String.valueOf(chatId), "❌ Не удалось найти такой город. Попробуйте уточнить запрос (например: Киев, Украина)");
             sendTextMessage(errorMessage);
+        }
+    }
+
+    private void handleTimeInput(Long chatId, String city, UserEntity user) {
+        try {
+            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("HH:mm");
+            LocalTime parsedTime = LocalTime.parse(city.trim(), formatter);
+
+            user.setBotState(BotState.DEFAULT);
+            user.setNotificationTime(parsedTime);
+            userRepository.save(user);
+
+            SendMessage message = new SendMessage(String.valueOf(chatId), "Время рассылки успешно установлено на " + parsedTime);
+            message.setReplyMarkup(sendMenuKeyboard(chatId).getReplyMarkup());
+            sendTextMessage(message);
+        } catch (DateTimeParseException e) {
+            sendTextMessage(new SendMessage(String.valueOf(chatId), "Неверный формат времени. Пожалуйста, используйте формат ЧЧ:ММ (например, 07:30):"));
         }
     }
 
